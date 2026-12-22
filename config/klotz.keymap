@@ -38,6 +38,33 @@
                 key-positions = <0 1>;
                 bindings = <&kp ESC>;
             };
+            combo_esc_jk {
+                timeout-ms = <40>;
+                key-positions = <16 17>;
+                layers = <BASE>;
+                bindings = <&kp ESC>;
+            };
+            combo_del_zx {
+                timeout-ms = <50>;
+                key-positions = <20 21>;
+                layers = <BASE>;
+                bindings = <&kp DEL>;
+            };
+            combo_del_cd {
+                timeout-ms = <50>;
+                key-positions = <27 28>;
+                layers = <BASE>;
+                bindings = <&kp DEL>;
+            };
+    };
+
+    behaviors {
+        bspc_del: backspace_delete {
+            compatible = "zmk,behavior-mod-morph";
+            #binding-cells = <0>;
+            bindings = <&kp BSPC>, <&kp DEL>;
+            mods = <(MOD_LSFT|MOD_RSFT)>;
+        };
     };
 
     macros {
@@ -93,7 +120,7 @@ display-name = "BASE";
     &kp Q       &kp W       &kp E       &kp R       &kp T           &kp Y       &kp U       &kp I       &kp O       &kp P
     &mt LGUI A  &mt LALT S  &mt LCTRL D &mt LSHFT F &kp G           &kp H       &mt RSHFT J &mt RCTRL K &mt RALT L  &mt RGUI SEMI
     &kp Z       &kp X       &kp C       &kp V       &kp B           &kp N       &kp M       &kp COMMA   &kp DOT     &kp FSLH
-                                        &kp TAB     &lt NAV SPACE   &lt SYM RET &kp BSPC    
+                                        &kp TAB     &lt NAV SPACE   &lt SYM RET &bspc_del    
                         >;
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp PG_DN PG_UP>;
                 };
