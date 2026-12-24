@@ -1,0 +1,1 @@
+target_sources_ifdef(CONFIG_KLOTZ_STATUS_LEDS app PRIVATE src/klotz_status_leds.c)

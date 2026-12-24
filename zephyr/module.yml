@@ -1,0 +1,4 @@
+name: klotz-status-leds
+build:
+  cmake: .
+  kconfig: Kconfig

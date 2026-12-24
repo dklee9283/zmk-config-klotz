@@ -6,6 +6,9 @@ if SHIELD_KLOTZ_LEFT
     config ZMK_SPLIT_BLE_ROLE_CENTRAL
         default y
 
+    config ZMK_HID_INDICATORS
+        default y
+
 endif # LEFT
 
 
@@ -19,7 +22,7 @@ endif # LEFT RIGHT
 
 
 
-if ZMK_BACKLIGHT
+if ZMK_BACKLIGHT || KLOTZ_STATUS_LEDS
 
     config PWM
         default y
@@ -27,4 +30,4 @@ if ZMK_BACKLIGHT
     config LED_PWM
         default y
 
-endif # ZMK_BACKLIGHT
+endif # ZMK_BACKLIGHT || KLOTZ_STATUS_LEDS
