@@ -6,9 +6,6 @@ if SHIELD_KLOTZ_LEFT
     config ZMK_SPLIT_BLE_ROLE_CENTRAL
         default y
 
-    config ZMK_HID_INDICATORS
-        default y
-
 endif # LEFT
 
 

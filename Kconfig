@@ -5,5 +5,5 @@ config KLOTZ_STATUS_LEDS
     help
       Drives the 3 PWM LEDs on each KLOTZ half as active-only status indicators.
       All LEDs turn off automatically when the keyboard enters idle or sleep.
-      Left (central): host connection, active layer, and Caps Lock / low battery.
+      Left (central): host connection (BT/USB), active layer, and left battery warning.
       Right (peripheral): 3-bar battery gauge and split connection status.

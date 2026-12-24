@@ -4,9 +4,9 @@
  * All 3 LEDs turn completely off when the keyboard enters idle or sleep.
  *
  * Left half (central):
- *   LED 0 (P0.20): Awake & host connected (solid dim) / disconnected (slow blink)
+ *   LED 0 (P0.20): Host connected (dim=BT, bright=USB) / disconnected (slow blink)
  *   LED 1 (P0.22): Active layer (BASE=off, NAVI=dim, SYM=bright, ADJ=fast blink)
- *   LED 2 (P0.24): Caps Lock ON (bright solid) / low battery <=20% (slow blink)
+ *   LED 2 (P0.24): Left battery warning (>33%=off, 16-33%=dim, <=15%=slow blink)
  *
  * Right half (peripheral):
  *   Connected: 3-LED battery gauge (3: >66%, 2: 34-66%, 1: 16-33%, 1 blink: <=15%)
@@ -35,10 +35,6 @@
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/layer_state_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
-#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
-#include <zmk/hid_indicators.h>
-#include <zmk/events/hid_indicators_changed.h>
-#endif
 #else
 #include <zmk/split/bluetooth/peripheral.h>
 #include <zmk/events/split_peripheral_status_changed.h>
@@ -52,13 +48,12 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #define BRT_OFF 0
 #define BRT_DIM 10
+#define BRT_USB 30
 #define BRT_BRIGHT 35
 #define BRT_LAYER_SYM 40
 
 #define BLINK_FAST_MS 150
 #define BLINK_SLOW_MS 500
-
-#define HID_CAPS_LOCK_BIT BIT(1)
 
 static const struct device *const leds_dev = DEVICE_DT_GET(DT_NODELABEL(backlight));
 
@@ -81,18 +76,25 @@ static void apply_leds(const uint8_t target[NUM_STATUS_LEDS]) {
 }
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-static bool is_host_connected(void) {
+enum host_conn_state {
+    HOST_DISCONNECTED,
+    HOST_BLE_CONNECTED,
+    HOST_USB_CONNECTED,
+};
+
+static enum host_conn_state get_host_conn_state(void) {
     struct zmk_endpoint_instance ep = zmk_endpoints_selected();
 #if IS_ENABLED(CONFIG_ZMK_USB)
-    if (ep.transport == ZMK_TRANSPORT_USB) {
-        return zmk_usb_is_hid_ready();
+    if (ep.transport == ZMK_TRANSPORT_USB && zmk_usb_is_hid_ready()) {
+        return HOST_USB_CONNECTED;
     }
 #endif
 #if IS_ENABLED(CONFIG_ZMK_BLE)
-    return zmk_ble_active_profile_is_connected();
-#else
-    return false;
+    if (ep.transport == ZMK_TRANSPORT_BLE && zmk_ble_active_profile_is_connected()) {
+        return HOST_BLE_CONNECTED;
+    }
 #endif
+    return HOST_DISCONNECTED;
 }
 #endif
 
@@ -117,8 +119,11 @@ static void status_update_handler(struct k_work *work) {
     uint8_t soc = zmk_battery_state_of_charge();
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    /* LED 0: Host connection & awake status */
-    if (is_host_connected()) {
+    /* LED 0: Host connection (dim=BT, bright=USB, slow blink=disconnected) */
+    enum host_conn_state conn = get_host_conn_state();
+    if (conn == HOST_USB_CONNECTED) {
+        target[0] = BRT_USB;
+    } else if (conn == HOST_BLE_CONNECTED) {
         target[0] = BRT_DIM;
     } else {
         target[0] = blink_phase ? BRT_DIM : BRT_OFF;
@@ -136,18 +141,14 @@ static void status_update_handler(struct k_work *work) {
         next_blink_ms = BLINK_FAST_MS;
     }
 
-    /* LED 2: Caps Lock ON (bright solid) or low battery <=20% (slow blink) */
-    bool caps_on = false;
-#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
-    caps_on = (zmk_hid_indicators_get_current_profile() & HID_CAPS_LOCK_BIT) != 0;
-#endif
-    if (caps_on) {
-        target[2] = BRT_BRIGHT;
-    } else if (soc > 0 && soc <= 20) {
+    /* LED 2: Left battery warning (>33%=off, 16-33%=dim, <=15%=slow blink) */
+    if (soc > 0 && soc <= 15) {
         target[2] = blink_phase ? BRT_DIM : BRT_OFF;
         if (next_blink_ms == 0 || BLINK_SLOW_MS < next_blink_ms) {
             next_blink_ms = BLINK_SLOW_MS;
         }
+    } else if (soc > 15 && soc <= 33) {
+        target[2] = BRT_DIM;
     }
 #else
     /* Peripheral (right half): split link status + 3-LED battery gauge */
@@ -204,9 +205,6 @@ ZMK_SUBSCRIPTION(klotz_status_leds, zmk_usb_conn_state_changed);
 #endif
 #if IS_ENABLED(CONFIG_ZMK_BLE)
 ZMK_SUBSCRIPTION(klotz_status_leds, zmk_ble_active_profile_changed);
-#endif
-#if IS_ENABLED(CONFIG_ZMK_HID_INDICATORS)
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_hid_indicators_changed);
 #endif
 #else
 ZMK_SUBSCRIPTION(klotz_status_leds, zmk_split_peripheral_status_changed);
