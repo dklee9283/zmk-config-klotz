@@ -3,7 +3,6 @@ config KLOTZ_STATUS_LEDS
     depends on (SHIELD_KLOTZ_LEFT || SHIELD_KLOTZ_RIGHT)
     select LED
     help
-      Drives the 3 PWM LEDs on each KLOTZ half as active-only status indicators.
+      Drives the 3 PWM LEDs on each KLOTZ half as a lowest-brightness (1%) battery gauge.
       All LEDs turn off automatically when the keyboard enters idle or sleep.
-      Left (central): host connection (BT/USB), active layer, and left battery warning.
-      Right (peripheral): 3-bar battery gauge and split connection status.
+      >66%: 3 LEDs, 34-66%: 2 LEDs, 11-33%: 1 LED, <=10%: 1 LED flickering.

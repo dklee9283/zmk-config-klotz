@@ -1,16 +1,14 @@
 /*
- * KLOTZ 3-LED Active-Only Status Indicator Driver for ZMK v0.3
+ * KLOTZ 3-LED Active-Only Battery Gauge Driver for ZMK v0.3
  *
- * All 3 LEDs turn completely off when the keyboard enters idle or sleep.
+ * Runs identically on both halves (left and right), displaying each side's
+ * own battery level at the lowest brightness (1%) while active.
+ * All 3 LEDs turn completely off when idle (>30s) or sleeping.
  *
- * Left half (central):
- *   LED 0 (P0.20): Host connected (dim=BT, bright=USB) / disconnected (slow blink)
- *   LED 1 (P0.22): Active layer (BASE=off, NAVI=dim, SYM=bright, ADJ=fast blink)
- *   LED 2 (P0.24): Left battery warning (>33%=off, 16-33%=dim, <=15%=slow blink)
- *
- * Right half (peripheral):
- *   Connected: 3-LED battery gauge (3: >66%, 2: 34-66%, 1: 16-33%, 1 blink: <=15%)
- *   Disconnected: all 3 LEDs slow blink
+ *   > 66%     : 3 LEDs solid (1%)
+ *   34% - 66% : 2 LEDs solid (1%)
+ *   11% - 33% : 1 LED solid  (1%)
+ *   <= 10%    : 1 LED flickering (1%)
  */
 
 #include <zephyr/device.h>
@@ -26,20 +24,6 @@
 #include <zmk/events/activity_state_changed.h>
 #include <zmk/events/battery_state_changed.h>
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-#include <zmk/ble.h>
-#include <zmk/endpoints.h>
-#include <zmk/keymap.h>
-#include <zmk/usb.h>
-#include <zmk/events/ble_active_profile_changed.h>
-#include <zmk/events/endpoint_changed.h>
-#include <zmk/events/layer_state_changed.h>
-#include <zmk/events/usb_conn_state_changed.h>
-#else
-#include <zmk/split/bluetooth/peripheral.h>
-#include <zmk/events/split_peripheral_status_changed.h>
-#endif
-
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 #if DT_NODE_HAS_STATUS(DT_NODELABEL(backlight), okay)
@@ -47,13 +31,9 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define NUM_STATUS_LEDS 3
 
 #define BRT_OFF 0
-#define BRT_DIM 10
-#define BRT_USB 30
-#define BRT_BRIGHT 35
-#define BRT_LAYER_SYM 40
+#define BRT_LOWEST 1
 
-#define BLINK_FAST_MS 150
-#define BLINK_SLOW_MS 500
+#define FLICKER_MS 350
 
 static const struct device *const leds_dev = DEVICE_DT_GET(DT_NODELABEL(backlight));
 
@@ -75,29 +55,6 @@ static void apply_leds(const uint8_t target[NUM_STATUS_LEDS]) {
     }
 }
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-enum host_conn_state {
-    HOST_DISCONNECTED,
-    HOST_BLE_CONNECTED,
-    HOST_USB_CONNECTED,
-};
-
-static enum host_conn_state get_host_conn_state(void) {
-    struct zmk_endpoint_instance ep = zmk_endpoints_selected();
-#if IS_ENABLED(CONFIG_ZMK_USB)
-    if (ep.transport == ZMK_TRANSPORT_USB && zmk_usb_is_hid_ready()) {
-        return HOST_USB_CONNECTED;
-    }
-#endif
-#if IS_ENABLED(CONFIG_ZMK_BLE)
-    if (ep.transport == ZMK_TRANSPORT_BLE && zmk_ble_active_profile_is_connected()) {
-        return HOST_BLE_CONNECTED;
-    }
-#endif
-    return HOST_DISCONNECTED;
-}
-#endif
-
 static void status_update_handler(struct k_work *work) {
     ARG_UNUSED(work);
 
@@ -114,73 +71,32 @@ static void status_update_handler(struct k_work *work) {
     }
 
     uint8_t target[NUM_STATUS_LEDS] = {BRT_OFF, BRT_OFF, BRT_OFF};
-    int32_t next_blink_ms = 0;
+    bool should_flicker = false;
 
     uint8_t soc = zmk_battery_state_of_charge();
 
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-    /* LED 0: Host connection (dim=BT, bright=USB, slow blink=disconnected) */
-    enum host_conn_state conn = get_host_conn_state();
-    if (conn == HOST_USB_CONNECTED) {
-        target[0] = BRT_USB;
-    } else if (conn == HOST_BLE_CONNECTED) {
-        target[0] = BRT_DIM;
-    } else {
-        target[0] = blink_phase ? BRT_DIM : BRT_OFF;
-        next_blink_ms = BLINK_SLOW_MS;
-    }
-
-    /* LED 1: Active layer (0=BASE off, 1=NAVI dim, 2=SYM bright, 3+=ADJ fast blink) */
-    uint8_t layer = zmk_keymap_highest_layer_active();
-    if (layer == 1) {
-        target[1] = BRT_DIM;
-    } else if (layer == 2) {
-        target[1] = BRT_LAYER_SYM;
-    } else if (layer >= 3) {
-        target[1] = blink_phase ? BRT_BRIGHT : BRT_OFF;
-        next_blink_ms = BLINK_FAST_MS;
-    }
-
-    /* LED 2: Left battery warning (>33%=off, 16-33%=dim, <=15%=slow blink) */
-    if (soc > 0 && soc <= 15) {
-        target[2] = blink_phase ? BRT_DIM : BRT_OFF;
-        if (next_blink_ms == 0 || BLINK_SLOW_MS < next_blink_ms) {
-            next_blink_ms = BLINK_SLOW_MS;
-        }
-    } else if (soc > 15 && soc <= 33) {
-        target[2] = BRT_DIM;
-    }
-#else
-    /* Peripheral (right half): split link status + 3-LED battery gauge */
-    if (!zmk_split_bt_peripheral_is_connected()) {
-        uint8_t val = blink_phase ? BRT_DIM : BRT_OFF;
-        target[0] = val;
-        target[1] = val;
-        target[2] = val;
-        next_blink_ms = BLINK_SLOW_MS;
-    } else if (soc == 0) {
-        /* Battery not yet sampled right after boot; show awake LED */
-        target[0] = BRT_DIM;
+    if (soc == 0) {
+        /* Battery not yet sampled right after boot; show 1 LED solid */
+        target[0] = BRT_LOWEST;
     } else if (soc > 66) {
-        target[0] = BRT_DIM;
-        target[1] = BRT_DIM;
-        target[2] = BRT_DIM;
+        target[0] = BRT_LOWEST;
+        target[1] = BRT_LOWEST;
+        target[2] = BRT_LOWEST;
     } else if (soc > 33) {
-        target[0] = BRT_DIM;
-        target[1] = BRT_DIM;
-    } else if (soc > 15) {
-        target[0] = BRT_DIM;
+        target[0] = BRT_LOWEST;
+        target[1] = BRT_LOWEST;
+    } else if (soc > 10) {
+        target[0] = BRT_LOWEST;
     } else {
-        target[0] = blink_phase ? BRT_DIM : BRT_OFF;
-        next_blink_ms = BLINK_SLOW_MS;
+        target[0] = blink_phase ? BRT_LOWEST : BRT_OFF;
+        should_flicker = true;
     }
-#endif
 
     apply_leds(target);
 
-    if (next_blink_ms > 0) {
+    if (should_flicker) {
         blink_phase = !blink_phase;
-        k_work_reschedule(&status_update_work, K_MSEC(next_blink_ms));
+        k_work_reschedule(&status_update_work, K_MSEC(FLICKER_MS));
     } else {
         blink_phase = true;
     }
@@ -196,19 +112,6 @@ static int klotz_status_leds_listener(const zmk_event_t *eh) {
 ZMK_LISTENER(klotz_status_leds, klotz_status_leds_listener);
 ZMK_SUBSCRIPTION(klotz_status_leds, zmk_activity_state_changed);
 ZMK_SUBSCRIPTION(klotz_status_leds, zmk_battery_state_changed);
-
-#if IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_layer_state_changed);
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_endpoint_changed);
-#if IS_ENABLED(CONFIG_ZMK_USB)
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_usb_conn_state_changed);
-#endif
-#if IS_ENABLED(CONFIG_ZMK_BLE)
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_ble_active_profile_changed);
-#endif
-#else
-ZMK_SUBSCRIPTION(klotz_status_leds, zmk_split_peripheral_status_changed);
-#endif
 
 static int klotz_status_leds_init(void) {
     if (!device_is_ready(leds_dev)) {
