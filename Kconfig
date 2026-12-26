@@ -3,6 +3,6 @@ config KLOTZ_STATUS_LEDS
     depends on (SHIELD_KLOTZ_LEFT || SHIELD_KLOTZ_RIGHT)
     select LED
     help
-      Drives the 3 PWM LEDs on each KLOTZ half as a lowest-brightness (1%) battery gauge.
+      Drives the 3 PWM LEDs on each KLOTZ half as a 5% low-brightness battery gauge.
       All LEDs turn off automatically when the keyboard enters idle or sleep.
       >66%: 3 LEDs, 34-66%: 2 LEDs, 11-33%: 1 LED, <=10%: 1 LED flickering.

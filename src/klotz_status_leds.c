@@ -2,13 +2,13 @@
  * KLOTZ 3-LED Active-Only Battery Gauge Driver for ZMK v0.3
  *
  * Runs identically on both halves (left and right), displaying each side's
- * own battery level at the lowest brightness (1%) while active.
+ * own battery level at 5% brightness while active.
  * All 3 LEDs turn completely off when idle (>30s) or sleeping.
  *
- *   > 66%     : 3 LEDs solid (1%)
- *   34% - 66% : 2 LEDs solid (1%)
- *   11% - 33% : 1 LED solid  (1%)
- *   <= 10%    : 1 LED flickering (1%)
+ *   > 66%     : 3 LEDs solid (5%)
+ *   34% - 66% : 2 LEDs solid (5%)
+ *   11% - 33% : 1 LED solid  (5%)
+ *   <= 10%    : 1 LED flickering (5%)
  */
 
 #include <zephyr/device.h>
@@ -31,7 +31,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #define NUM_STATUS_LEDS 3
 
 #define BRT_OFF 0
-#define BRT_LOWEST 1
+#define BRT_LOWEST 5
 
 #define FLICKER_MS 350
 
