@@ -22,6 +22,7 @@
 #define NAV  1
 #define SYM  2
 #define ADJ  3
+#define LNUM 4
 
 &mt {
   quick-tap-ms = <175>;
@@ -30,13 +31,26 @@
   tapping-term-ms = <200>;
 };
 
+&lt {
+  quick-tap-ms = <150>;
+  flavor = "balanced";
+  tapping-term-ms = <175>;
+};
+
 / {
      combos {
             compatible = "zmk,combos";
             combo_esc {
                 timeout-ms = <50>;
                 key-positions = <0 1>;
+                layers = <BASE NAV SYM ADJ>;
                 bindings = <&kp ESC>;
+            };
+            combo_lnum_exit {
+                timeout-ms = <50>;
+                key-positions = <0 1>;
+                layers = <LNUM>;
+                bindings = <&tog LNUM>;
             };
             combo_esc_jk {
                 timeout-ms = <40>;
@@ -47,6 +61,12 @@
             combo_del_zx {
                 timeout-ms = <50>;
                 key-positions = <20 21>;
+                layers = <BASE>;
+                bindings = <&kp DEL>;
+            };
+            combo_del_xc {
+                timeout-ms = <50>;
+                key-positions = <21 22>;
                 layers = <BASE>;
                 bindings = <&kp DEL>;
             };
@@ -110,7 +130,7 @@ display-name = "NAVI";
 // ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫   ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫
 // ┃    CTRL   ┃   P UP    ┃    DEL    ┃  P DOWN   ┃    ALT    ┃   ┃     .     ┃     1     ┃     2     ┃     3     ┃     *     ┃
 // ┗━━━━━━━━━━━┻━━━━━━━━━━━┻━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫   ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┻━━━━━━━━━━━┻━━━━━━━━━━━┛
-//                                     ┃           ┃           ┃   ┃    ADJ    ┃     0     ┃  
+//                                     ┃   LNUM    ┃           ┃   ┃    ADJ    ┃     0     ┃  
 //                                     ┗━━━━━━━━━━━┻━━━━━━━━━━━┛   ┗━━━━━━━━━━━┻━━━━━━━━━━━┛
  bindings = <
 // ╷           ╷           ╷           ╷           ╷           ╷   ╷           ╷           ╷           ╷           ╷           ╷
@@ -118,7 +138,7 @@ display-name = "NAVI";
     &kp ESC     &kp HOME    &kp UP      &kp END     &kp F2          &kp EQUAL     &kp KP_N7   &kp KP_N8   &kp KP_N9   &kp KP_PLUS
     &kp LSHFT   &kp LEFT    &kp DOWN    &kp RIGHT   &kp F4          &kp KP_DIVIDE &kp KP_N4   &kp KP_N5   &kp KP_N6   &kp KP_MINUS
     &kp LCTRL   &kp PG_UP   &kp DEL     &kp PG_DN   &kp LALT        &kp KP_DOT    &kp KP_N1   &kp KP_N2   &kp KP_N3   &kp KP_MULTIPLY
-                                        &trans      &trans          &mo ADJ       &kp KP_N0  
+                                        &tog LNUM   &trans          &mo ADJ       &kp KP_N0  
                         >;
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp RIGHT LEFT>;
                 };
@@ -175,6 +195,33 @@ display-name = "ADJ";
                                          &trans      &trans          &trans      &trans
                         >;
             sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp C_BRI_UP C_BRI_DN>;
+                };
+
+// ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+
+
+                lnum_layer {
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+display-name = "LNUM";
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+// ┏━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┓   ┏━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━┓
+// ┃    DEL    ┃     7     ┃     8     ┃     9     ┃     +     ┃   ┃           ┃           ┃           ┃           ┃           ┃
+// ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫   ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫
+// ┃   BSPC    ┃     4     ┃     5     ┃     6     ┃     -     ┃   ┃           ┃           ┃           ┃           ┃           ┃
+// ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫   ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫
+// ┃     =     ┃     1     ┃     2     ┃     3     ┃     .     ┃   ┃           ┃           ┃           ┃           ┃           ┃
+// ┗━━━━━━━━━━━┻━━━━━━━━━━━┻━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┫   ┣━━━━━━━━━━━╋━━━━━━━━━━━╋━━━━━━━━━━━┻━━━━━━━━━━━┻━━━━━━━━━━━┛
+//                                     ┃   ENTER   ┃     0     ┃   ┃ EXIT LNUM ┃           ┃
+//                                     ┗━━━━━━━━━━━┻━━━━━━━━━━━┛   ┗━━━━━━━━━━━┻━━━━━━━━━━━┛
+ bindings = <
+// ╷           ╷           ╷           ╷           ╷           ╷   ╷           ╷           ╷           ╷           ╷           ╷
+
+    &kp DEL     &kp KP_N7   &kp KP_N8   &kp KP_N9   &kp KP_PLUS     &trans      &trans      &trans      &trans      &trans
+    &kp BSPC    &kp KP_N4   &kp KP_N5   &kp KP_N6   &kp KP_MINUS    &trans      &trans      &trans      &trans      &trans
+    &kp EQUAL   &kp KP_N1   &kp KP_N2   &kp KP_N3   &kp KP_DOT      &trans      &trans      &trans      &trans      &trans
+                                        &kp RET     &kp KP_N0       &tog LNUM   &trans
+                        >;
+            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN &inc_dec_kp PG_DN PG_UP>;
                 };
         };
 };
